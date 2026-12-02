@@ -1,0 +1,96 @@
+# ==============================================================================
+# Base Docker Compose stack: FastAPI + Qdrant with persistent storage & healthchecks
+# Usage: docker compose up -d --build
+# ==============================================================================
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: rag_qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+      - "6334:6334"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+    networks:
+      - rag_network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q '200 OK'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: enterprise-rag-api:${APP_VERSION:-0.1.0}
+    container_name: rag_api
+    restart: unless-stopped
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      APP_NAME: "${APP_NAME:-Enterprise Hybrid RAG & Document Verification Engine}"
+      APP_VERSION: "${APP_VERSION:-0.1.0}"
+      APP_ENV: "${APP_ENV:-development}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+      QDRANT_HOST: "qdrant"
+      QDRANT_PORT: "6333"
+      QDRANT_COLLECTION: "${QDRANT_COLLECTION:-enterprise_documents}"
+      QDRANT_API_KEY: "${QDRANT_API_KEY:-}"
+      UPLOAD_DIR: "/app/data/uploads"
+      EMBEDDING_MODEL_NAME: "${EMBEDDING_MODEL_NAME:-BAAI/bge-small-en-v1.5}"
+      EMBEDDING_DIMENSION: "${EMBEDDING_DIMENSION:-384}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-ollama}"
+      LLM_MODEL: "${LLM_MODEL:-llama3.2:3b}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-http://host.docker.internal:11434}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      AUTH_SECRET_KEY: "${AUTH_SECRET_KEY:-}"
+      AUTH_TOKEN_EXPIRE_MINUTES: "${AUTH_TOKEN_EXPIRE_MINUTES:-60}"
+      REQUIRE_AUTH: "${REQUIRE_AUTH:-false}"
+      ALLOW_DEV_HEADER_AUTH: "${ALLOW_DEV_HEADER_AUTH:-true}"
+      RATE_LIMIT_ENABLED: "${RATE_LIMIT_ENABLED:-true}"
+      RATE_LIMIT_REQUESTS: "${RATE_LIMIT_REQUESTS:-120}"
+      RATE_LIMIT_WINDOW_SECONDS: "${RATE_LIMIT_WINDOW_SECONDS:-60}"
+    volumes:
+      - api_data:/app/data
+      - fastembed_cache:/app/.cache/fastembed
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - rag_network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  api_data:
+    driver: local
+  fastembed_cache:
+    driver: local
+
+networks:
+  rag_network:
+    driver: bridge

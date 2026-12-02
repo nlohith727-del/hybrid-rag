@@ -1,0 +1,27 @@
+# ==============================================================================
+# Development override: live source reload, verbose logs, dev header identity
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+# ==============================================================================
+services:
+  api:
+    environment:
+      APP_ENV: "development"
+      LOG_LEVEL: "DEBUG"
+      PYTHONPATH: "/app/src"
+      REQUIRE_AUTH: "false"
+      ALLOW_DEV_HEADER_AUTH: "true"
+      RATE_LIMIT_ENABLED: "false"
+    volumes:
+      - ./src:/app/src:ro
+    command:
+      [
+        "uvicorn",
+        "rag_engine.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--reload",
+        "--reload-dir",
+        "/app/src",
+      ]

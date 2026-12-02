@@ -14,13 +14,20 @@ build/
 .env
 .env.*
 !.env.example
+!.env.dev.example
+!.env.prod.example
 
 # IDE and OS files
 .vscode/
 .DS_Store
 Thumbs.db
 
-# Local vector DB / uploaded documents (used in later phases)
+# Local vector DB / uploaded documents / secrets
 qdrant_storage/
 data/
 logs/
+backups/
+*.db
+*.sqlite*
+*.pem
+*.key

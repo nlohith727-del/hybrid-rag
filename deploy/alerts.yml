@@ -1,0 +1,26 @@
+groups:
+  - name: rag_engine_alerts
+    rules:
+      - alert: RagApiDown
+        expr: up{job="rag_api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "FastAPI RAG backend is unreachable"
+
+      - alert: QdrantDown
+        expr: up{job="qdrant"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Qdrant vector database is unreachable"
+
+      - alert: HighApi5xxRate
+        expr: increase(rag_http_errors_5xx_total[5m]) > 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated HTTP 5xx error count on FastAPI RAG backend"

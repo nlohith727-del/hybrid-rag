@@ -4,10 +4,20 @@ version = "0.1.0"
 description = "Enterprise Hybrid RAG & Document Verification Engine"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "fastapi>=0.115.0",
+    "fastembed>=0.4.0",
+    "pydantic-settings>=2.6.0",
+    "pymupdf>=1.24.0",
+    "python-multipart>=0.0.12",
+    "qdrant-client>=1.12.0",
+    "rank-bm25>=0.2.2",
+    "uvicorn[standard]>=0.32.0",
+]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.27.0",
     "pytest>=8.0.0",
 ]
 
@@ -20,4 +30,10 @@ packages = ["src/rag_engine"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -q"
+addopts = "-ra -q --strict-markers"
+markers = [
+    "unit: Fast isolated unit tests requiring no external services",
+    "api: FastAPI HTTP contract, schema, logging, and error handling tests",
+    "integration: End-to-end tests requiring live Docker Qdrant or local ONNX models",
+    "evaluation: Retrieval, RAG quality, and verification accuracy benchmarks",
+]

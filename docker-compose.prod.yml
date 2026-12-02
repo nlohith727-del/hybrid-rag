@@ -1,0 +1,107 @@
+# ==============================================================================
+# Production Override Stack:
+#   Caddy (HTTPS TLS 80/443 + HSTS/Security Headers)
+#   -> FastAPI (multi-worker, non-root, JSON logs, strict JWT/API-key auth, /metrics)
+#   -> Qdrant (private internal rag_network only, persistent ./qdrant_storage)
+#   -> Prometheus (scrapes api:8000/metrics + qdrant:6333/metrics)
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# ==============================================================================
+x-prod-logging: &prod-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  qdrant:
+    ports: !reset []
+    logging: *prod-logging
+
+  api:
+    ports: !reset []
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_ENV: "production"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+      REQUIRE_AUTH: "true"
+      ALLOW_DEV_HEADER_AUTH: "false"
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_REQUESTS: "${RATE_LIMIT_REQUESTS:-120}"
+      RATE_LIMIT_WINDOW_SECONDS: "${RATE_LIMIT_WINDOW_SECONDS:-60}"
+      AUTH_SECRET_KEY: "${AUTH_SECRET_KEY:?Set AUTH_SECRET_KEY in .env.prod before deploying production}"
+    command:
+      [
+        "uvicorn",
+        "rag_engine.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--workers",
+        "2",
+        "--proxy-headers",
+        "--forwarded-allow-ips=*",
+      ]
+    logging: *prod-logging
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: rag_caddy
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:-localhost}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - rag_network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:2019/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *prod-logging
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rag_prometheus
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - rag_network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9090/-/healthy"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *prod-logging
+
+volumes:
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local
+  prometheus_data:
+    driver: local

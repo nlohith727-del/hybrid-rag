@@ -1,0 +1,31 @@
+# ==============================================================================
+# Caddy Reverse Proxy: Automatic HTTPS + Security Headers
+# Local/Staging: SITE_ADDRESS=localhost (automatic internal CA HTTPS)
+# Public VPS:    SITE_ADDRESS=rag.yourdomain.com (automatic Let's Encrypt TLS)
+# ==============================================================================
+{$SITE_ADDRESS:localhost} {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Allow larger PDF multipart uploads up to MAX_UPLOAD_SIZE_MB + overhead
+	request_body {
+		max_size 110MB
+	}
+
+	# Block external access to internal Prometheus metrics endpoint
+	@internal_metrics {
+		path /metrics
+	}
+	respond @internal_metrics 403
+
+	reverse_proxy api:8000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

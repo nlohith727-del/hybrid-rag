@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Hybrid RAG &amp; Document Verification Engine</title>
+  <link rel="stylesheet" href="/ui/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-mark">RV</div>
+        <div>
+          <div class="brand-title">VerifyRAG</div>
+          <div class="brand-sub">Enterprise AI Engine</div>
+        </div>
+        <button id="close-sidebar-btn" class="icon-btn mobile-only" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-dot"></span> Dashboard
+        </button>
+        <button class="nav-item" data-view="upload">
+          <span class="nav-dot"></span> PDF Upload
+        </button>
+        <button class="nav-item" data-view="library">
+          <span class="nav-dot"></span> Document Library
+        </button>
+        <button class="nav-item" data-view="search">
+          <span class="nav-dot"></span> Hybrid Search
+        </button>
+        <button class="nav-item" data-view="chat">
+          <span class="nav-dot"></span> Grounded Chat
+        </button>
+        <button class="nav-item" data-view="verify">
+          <span class="nav-dot"></span> Answer Verifier
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-label">API Documentation</div>
+        <div class="footer-links">
+          <a href="/docs" target="_blank" rel="noopener">Swagger UI</a>
+          <span>&middot;</span>
+          <a href="/redoc" target="_blank" rel="noopener">ReDoc</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menu-toggle-btn" class="icon-btn mobile-only" aria-label="Open navigation">&#9776;</button>
+          <div>
+            <h1 id="page-title" class="page-title">System Dashboard</h1>
+            <p id="page-subtitle" class="page-subtitle">Real-time vector health, indexed corpus metrics, and verification readiness</p>
+          </div>
+        </div>
+
+        <div class="identity-bar" title="Set caller headers (X-User-Id / X-User-Roles) to test document-level ACLs">
+          <label class="identity-field">
+            <span>User ID</span>
+            <input id="acl-user-id" type="text" value="anonymous" placeholder="e.g. alice" />
+          </label>
+          <label class="identity-field">
+            <span>Roles</span>
+            <input id="acl-user-roles" type="text" value="" placeholder="e.g. finance,admin" />
+          </label>
+          <button id="apply-identity-btn" class="btn btn-secondary btn-sm">Apply ACL</button>
+        </div>
+      </header>
+
+      <!-- Global Error / Status Banner -->
+      <div id="alert-banner" class="alert-banner hidden" role="alert">
+        <div id="alert-message"></div>
+        <button id="alert-close-btn" class="icon-btn" aria-label="Dismiss">&times;</button>
+      </div>
+
+      <main class="content-area">
+        <!-- 1. Dashboard View -->
+        <section id="view-dashboard" class="view active">
+          <div class="toolbar">
+            <span class="muted">Live telemetry from FastAPI and Qdrant</span>
+            <button id="refresh-dashboard-btn" class="btn btn-secondary btn-sm">Refresh Metrics</button>
+          </div>
+          <div id="dashboard-kpis" class="kpi-grid">
+            <div class="skeleton-card">Loading telemetry...</div>
+          </div>
+          <div class="panel-grid">
+            <div class="card">
+              <div class="card-header">
+                <h2>Architecture Pipeline</h2>
+                <span class="badge badge-info">v1 Active</span>
+              </div>
+              <ol class="pipeline-steps">
+                <li><strong>Ingestion:</strong> PyMuPDF page extraction + SHA-256 deduplication + SQLite registry</li>
+                <li><strong>Chunking:</strong> Overlapping boundary-aware splits preserving page numbers</li>
+                <li><strong>Hybrid Index:</strong> Local <code>BAAI/bge-small-en-v1.5</code> (384d) in Qdrant + code-aware BM25</li>
+                <li><strong>Retrieval:</strong> Reciprocal Rank Fusion (<code>k=60</code>) with pre-retrieval document ACLs</li>
+                <li><strong>Verification:</strong> Deterministic claim extraction, contradiction detection &amp; confidence scoring</li>
+              </ol>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h2>Quick Actions</h2>
+              </div>
+              <div class="quick-actions">
+                <button class="btn btn-primary" data-jump="upload">Upload &amp; Index PDFs</button>
+                <button class="btn btn-secondary" data-jump="search">Run Hybrid Search</button>
+                <button class="btn btn-secondary" data-jump="chat">Ask Grounded Question</button>
+                <button class="btn btn-secondary" data-jump="verify">Verify an Answer</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. PDF Upload View -->
+        <section id="view-upload" class="view">
+          <div class="card">
+            <div class="card-header">
+              <h2>Upload &amp; Index PDF Documents</h2>
+              <span class="badge badge-info">Multi-PDF Batch</span>
+            </div>
+            <form id="upload-form" class="stack-lg">
+              <div id="dropzone" class="dropzone" tabindex="0">
+                <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" multiple hidden />
+                <div class="dropzone-title">Drag &amp; drop one or more PDF files here</div>
+                <div class="dropzone-sub">Or click to browse local PDFs (text-based PDFs, max size enforced by backend)</div>
+                <div id="selected-files-list" class="selected-files"></div>
+              </div>
+
+              <div class="form-grid">
+                <label class="field">
+                  <span>Collection</span>
+                  <input id="upload-collection" type="text" value="default" placeholder="e.g. finance, operations" />
+                </label>
+                <label class="field">
+                  <span>Allowed Roles (comma-separated, optional)</span>
+                  <input id="upload-roles" type="text" placeholder="Leave blank for all (*)" />
+                </label>
+                <label class="field">
+                  <span>Allowed Users (comma-separated, optional)</span>
+                  <input id="upload-users" type="text" placeholder="e.g. alice, carol" />
+                </label>
+              </div>
+
+              <div class="actions-row">
+                <button id="upload-submit-btn" type="submit" class="btn btn-primary">Upload &amp; Index into Qdrant</button>
+                <button id="clear-files-btn" type="button" class="btn btn-secondary">Clear Selection</button>
+              </div>
+            </form>
+            <div id="upload-results" class="stack-md"></div>
+          </div>
+        </section>
+
+        <!-- 3. Document Library View -->
+        <section id="view-library" class="view">
+          <div class="card">
+            <div class="card-header">
+              <h2>Document Library</h2>
+              <button id="refresh-library-btn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            <form id="library-filter-form" class="filter-bar">
+              <input id="filter-collection" type="text" placeholder="Filter by collection..." />
+              <input id="filter-filename" type="text" placeholder="Filter by exact filename..." />
+              <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+              <button id="reset-library-filters-btn" type="button" class="btn btn-secondary btn-sm">Reset</button>
+            </form>
+            <div id="library-container" class="table-wrap"></div>
+            <div id="library-pagination" class="pagination-bar"></div>
+          </div>
+        </section>
+
+        <!-- 4. Hybrid Search View -->
+        <section id="view-search" class="view">
+          <div class="card">
+            <div class="card-header">
+              <h2>Hybrid Search Explorer</h2>
+              <span class="badge badge-info">Dense + BM25 + RRF</span>
+            </div>
+            <form id="search-form" class="stack-md">
+              <div class="search-input-row">
+                <input id="search-query" type="text" required placeholder="Search meanings, policies, or exact codes like ERR-4042..." />
+                <button id="search-submit-btn" type="submit" class="btn btn-primary">Search</button>
+              </div>
+              <div class="form-grid-4">
+                <label class="field">
+                  <span>Mode</span>
+                  <select id="search-mode">
+                    <option value="hybrid" selected>Hybrid (Dense + BM25 RRF)</option>
+                    <option value="dense">Dense Semantic Only</option>
+                    <option value="bm25">BM25 Keyword Only</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Collection Filter</span>
+                  <input id="search-collection" type="text" placeholder="Optional" />
+                </label>
+                <label class="field">
+                  <span>Filename Filter</span>
+                  <input id="search-filename" type="text" placeholder="Optional" />
+                </label>
+                <label class="field">
+                  <span>Top-K Limit</span>
+                  <input id="search-limit" type="number" min="1" max="50" value="5" />
+                </label>
+              </div>
+            </form>
+            <div id="search-results" class="stack-md"></div>
+          </div>
+        </section>
+
+        <!-- 5. Grounded Chat View -->
+        <section id="view-chat" class="view">
+          <div class="card chat-card">
+            <div class="card-header">
+              <h2>Grounded Q&amp;A &amp; Verification</h2>
+              <div class="chat-scope">
+                <input id="chat-collection" type="text" placeholder="Scope collection (optional)" />
+                <input id="chat-document-id" type="text" placeholder="Scope document ID (optional)" />
+                <button id="clear-chat-btn" class="btn btn-secondary btn-sm">Clear Chat</button>
+              </div>
+            </div>
+            <div id="chat-messages" class="chat-messages">
+              <div class="empty-state">
+                Ask any question about your indexed PDFs. Answers cite exact <code>[Source N]</code> passages and include an automated claim verification report.
+              </div>
+            </div>
+            <form id="chat-form" class="chat-input-row">
+              <input id="chat-query" type="text" required placeholder="Ask a question grounded in your uploaded documents..." />
+              <button id="chat-submit-btn" type="submit" class="btn btn-primary">Ask Engine</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 6. Standalone Answer Verifier View -->
+        <section id="view-verify" class="view">
+          <div class="card">
+            <div class="card-header">
+              <h2>Deterministic Answer Verifier</h2>
+              <span class="badge badge-info">POST /api/v1/verify</span>
+            </div>
+            <form id="verify-form" class="stack-md">
+              <label class="field">
+                <span>Candidate Answer to Verify</span>
+                <textarea id="verify-answer" rows="4" required placeholder="Paste any AI-generated or user claim (e.g., 'The enterprise SLA guarantees 99.99% uptime.')"></textarea>
+              </label>
+              <div class="form-grid">
+                <label class="field">
+                  <span>Retrieval Query (optional)</span>
+                  <input id="verify-query" type="text" placeholder="Defaults to the answer text" />
+                </label>
+                <label class="field">
+                  <span>Collection Filter (optional)</span>
+                  <input id="verify-collection" type="text" placeholder="e.g. governance" />
+                </label>
+                <label class="field">
+                  <span>Top-K Passages</span>
+                  <input id="verify-topk" type="number" min="1" max="20" value="5" />
+                </label>
+              </div>
+              <div class="actions-row">
+                <button id="verify-submit-btn" type="submit" class="btn btn-primary">Verify Claims Against Documents</button>
+              </div>
+            </form>
+            <div id="verify-result" class="stack-md"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-Over Source Document & Page Viewer Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="source-drawer" class="source-drawer hidden" aria-label="Source Document Viewer">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-title" class="drawer-title">Source Document Viewer</h2>
+        <div id="drawer-meta" class="drawer-meta"></div>
+      </div>
+      <div class="drawer-actions">
+        <a id="drawer-raw-pdf-link" class="btn btn-secondary btn-sm hidden" target="_blank" rel="noopener">Open Raw PDF</a>
+        <button id="close-drawer-btn" class="icon-btn" aria-label="Close viewer">&times;</button>
+      </div>
+    </div>
+    <div id="drawer-highlight" class="drawer-highlight hidden"></div>
+    <div id="drawer-pages" class="drawer-pages"></div>
+  </aside>
+
+  <script type="module" src="/ui/js/app.js"></script>
+</body>
+</html>

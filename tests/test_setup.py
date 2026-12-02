@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import sys
 
+import pytest
+
 from rag_engine import APP_NAME, __version__, get_package_info
+
+pytestmark = pytest.mark.unit
 
 
 def test_python_version_is_3_11() -> None:

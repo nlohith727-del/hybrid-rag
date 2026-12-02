@@ -1,0 +1,100 @@
+{
+  "documents": [
+    {
+      "filename": "governance_policy.pdf",
+      "collection": "governance",
+      "pages": [
+        "Quarterly financial audit reports must be signed by the chief compliance officer before filing.",
+        "Vendor reimbursement invoice INV-2026-0089 was approved by Dr. Arjun Mehta."
+      ]
+    },
+    {
+      "filename": "ops_runbook.pdf",
+      "collection": "operations",
+      "pages": [
+        "Database backup retention schedules require encrypted snapshots every 24 hours.",
+        "Incident code ERR-4042 occurs when Qdrant port 6333 is unreachable during startup."
+      ]
+    },
+    {
+      "filename": "sla_manual.pdf",
+      "collection": "sla",
+      "pages": [
+        "Enterprise SLA policy guarantees 99.95% uptime for verified document queries.",
+        "Critical recovery token SEC-9981 must never be logged in plain text output."
+      ]
+    }
+  ],
+  "rag_cases": [
+    {
+      "question": "Who authorizes end-of-quarter financial audit filings?",
+      "expected_answer": "Quarterly financial audit reports must be signed by the chief compliance officer before filing.",
+      "expected_filename": "governance_policy.pdf",
+      "expected_pages": [1],
+      "should_answer": true,
+      "category": "semantic"
+    },
+    {
+      "question": "ERR-4042",
+      "expected_answer": "Incident code ERR-4042 occurs when Qdrant port 6333 is unreachable during startup.",
+      "expected_filename": "ops_runbook.pdf",
+      "expected_pages": [2],
+      "should_answer": true,
+      "category": "exact_code"
+    },
+    {
+      "question": "Who approved invoice INV-2026-0089?",
+      "expected_answer": "Vendor reimbursement invoice INV-2026-0089 was approved by Dr. Arjun Mehta.",
+      "expected_filename": "governance_policy.pdf",
+      "expected_pages": [2],
+      "should_answer": true,
+      "category": "exact_code"
+    },
+    {
+      "question": "What uptime does the enterprise SLA guarantee?",
+      "expected_answer": "Enterprise SLA policy guarantees 99.95% uptime for verified document queries.",
+      "expected_filename": "sla_manual.pdf",
+      "expected_pages": [1],
+      "should_answer": true,
+      "category": "semantic"
+    },
+    {
+      "question": "How often are encrypted database backups required?",
+      "expected_answer": "Database backup retention schedules require encrypted snapshots every 24 hours.",
+      "expected_filename": "ops_runbook.pdf",
+      "expected_pages": [1],
+      "should_answer": true,
+      "category": "semantic"
+    },
+    {
+      "question": "What is the boiling point of liquid nitrogen?",
+      "expected_answer": "Information not found in the indexed documents.",
+      "expected_filename": "",
+      "expected_pages": [],
+      "should_answer": false,
+      "category": "unanswerable"
+    }
+  ],
+  "verification_cases": [
+    {
+      "answer": "Enterprise SLA policy guarantees 99.95% uptime for verified document queries.",
+      "expected_status": "verified"
+    },
+    {
+      "answer": "Enterprise SLA policy guarantees 99.99% uptime for verified document queries.",
+      "expected_status": "contradicted"
+    },
+    {
+      "answer": "Critical recovery token SEC-9981 must be logged in plain text output.",
+      "expected_status": "contradicted"
+    },
+    {
+      "answer": "Database backup retention schedules require encrypted snapshots every 24 hours. The headquarters cafeteria serves sushi on Fridays.",
+      "expected_status": "partially_verified"
+    },
+    {
+      "answer": "The corporate satellite orbits Mars every six months.",
+      "expected_status": "unverified"
+    }
+  ]
+}
